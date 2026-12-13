@@ -148,7 +148,9 @@ export function userDto(
       profile: profile.id,
       owner: isOwner(profile),
       everyone: everyoneUserId(uuid),
-      managedWireGuard: !!managedWireGuardPolicy(profileUserId(uuid, profile.id)),
+      managedWireGuard: !!managedWireGuardPolicy(
+        profileUserId(uuid, profile.id)
+      ),
     },
     Policy: opts.forKey
       ? userPolicy({

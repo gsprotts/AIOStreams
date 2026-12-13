@@ -122,7 +122,11 @@ pub struct Settings {
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
-#[serde(tag = "kind", rename_all = "kebab-case", rename_all_fields = "camelCase")]
+#[serde(
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase"
+)]
 pub enum Vpn {
     /// A WireGuard `.conf`, whose tunnel the host runs itself.
     Wireguard { config: String },
@@ -210,7 +214,12 @@ mod tests {
     #[test]
     fn speaks_the_page_shapes() {
         let open = r#"{"type":"stream-open","id":"1","torrent":{"infoHash":"ab","fileIdx":2,"sources":["tracker:udp://t"]},"bitrate":null}"#;
-        let Ok(Request::StreamOpen { id, torrent: Some(torrent), .. }) = serde_json::from_str(open) else {
+        let Ok(Request::StreamOpen {
+            id,
+            torrent: Some(torrent),
+            ..
+        }) = serde_json::from_str(open)
+        else {
             panic!("not a torrent stream-open");
         };
         assert_eq!((id.as_str(), torrent.file_idx), ("1", Some(2)));

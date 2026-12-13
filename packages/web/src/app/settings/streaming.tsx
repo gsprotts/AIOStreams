@@ -10,7 +10,11 @@ import { Textarea } from '@aiostreams/ui/textarea';
 import { formatBytes, formatSpeed } from '@aiostreams/ui/core/format';
 import { currentHost } from '@/lib/hosts';
 import { appBridge } from '@/lib/hosts/shell/bridge';
-import { useManagedWireGuard, effectiveTorrent, effectiveUsenet } from '@/lib/hosts/shell/managed-wireguard';
+import {
+  useManagedWireGuard,
+  effectiveTorrent,
+  effectiveUsenet,
+} from '@/lib/hosts/shell/managed-wireguard';
 import {
   settings,
   useSetting,
@@ -300,7 +304,25 @@ export function StreamingCard() {
       title={t`Streaming on this device`}
       holds="device"
     >
-      {!manual && <SettingsRow label={t`Managed WireGuard`} help={managed.kind === 'ready' ? t`This server has supplied a device-specific VPN. Torrent playback is enabled.` : t`Waiting for the server to provision the VPN. Torrent and usenet traffic are blocked until it is ready.`}><span>{managed.kind === 'ready' ? t`Provisioned` : t`Not ready`}{managed.kind === 'blocked' && managed.device && <span className="block break-all select-all text-xs">{managed.device}</span>}</span></SettingsRow>}
+      {!manual && (
+        <SettingsRow
+          label={t`Managed WireGuard`}
+          help={
+            managed.kind === 'ready'
+              ? t`This server has supplied a device-specific VPN. Torrent playback is enabled.`
+              : t`Waiting for the server to provision the VPN. Torrent and usenet traffic are blocked until it is ready.`
+          }
+        >
+          <span>
+            {managed.kind === 'ready' ? t`Provisioned` : t`Not ready`}
+            {managed.kind === 'blocked' && managed.device && (
+              <span className="block break-all select-all text-xs">
+                {managed.device}
+              </span>
+            )}
+          </span>
+        </SettingsRow>
+      )}
       {manual && streams.torrent && <TorrentSwitch />}
       {streams.usenet && (
         <Switch
@@ -350,17 +372,23 @@ export function StreamingCard() {
             />
           )}
           {usenets && <UserAgentInput />}
-          {manual && <><Select
-            label={t`VPN`}
-            help={t`Sends this device's torrent and usenet traffic through a VPN. While the VPN isn't up, that traffic stops rather than leaving another way. Versions that play from a link go straight to the player and don't use it.`}
-            options={VPN_KINDS.filter((k) => k !== 'network' || desktop).map(
-              (k) => ({ value: k, label: vpnLabels[k] })
-            )}
-            value={vpn}
-            onValueChange={(v) => setVpn(v as VpnKind)}
-          />
-          {vpn === 'wireguard' && <WireguardRow />}
-          {vpn === 'network' && desktop && <NetworkSelect streams={streams} />}</>}
+          {manual && (
+            <>
+              <Select
+                label={t`VPN`}
+                help={t`Sends this device's torrent and usenet traffic through a VPN. While the VPN isn't up, that traffic stops rather than leaving another way. Versions that play from a link go straight to the player and don't use it.`}
+                options={VPN_KINDS.filter(
+                  (k) => k !== 'network' || desktop
+                ).map((k) => ({ value: k, label: vpnLabels[k] }))}
+                value={vpn}
+                onValueChange={(v) => setVpn(v as VpnKind)}
+              />
+              {vpn === 'wireguard' && <WireguardRow />}
+              {vpn === 'network' && desktop && (
+                <NetworkSelect streams={streams} />
+              )}
+            </>
+          )}
         </SettingsAdvanced>
       )}
     </SettingsCard>

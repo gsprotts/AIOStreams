@@ -10,7 +10,11 @@ import { useSession } from './session';
 import { playerSupport, type PlaySupport } from '@/lib/playback/player-choice';
 import { deviceProfile } from '@/lib/playback/device-profile';
 import { settings, useSetting } from '@/lib/settings';
-import { useManagedWireGuard, effectiveTorrent, effectiveUsenet } from '@/lib/hosts/shell/managed-wireguard';
+import {
+  useManagedWireGuard,
+  effectiveTorrent,
+  effectiveUsenet,
+} from '@/lib/hosts/shell/managed-wireguard';
 import { mayConvert } from '@/lib/playback/quality';
 import { textSubtitles } from '@/lib/subtitles/tracks';
 import type {

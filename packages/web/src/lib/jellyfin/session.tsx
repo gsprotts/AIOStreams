@@ -475,7 +475,11 @@ export function SessionProvider({
   const others = React.useRef(new Map<string, Promise<JellyfinClient>>());
   React.useEffect(() => others.current.clear(), [client]);
   const managed = (user as AiostreamsUser).aiostreams?.managedWireGuard;
-  React.useEffect(() => manageWireGuard(client, user.Id!, managed, user.ServerId ?? undefined), [client, user.Id, managed, user.ServerId]);
+  React.useEffect(
+    () =>
+      manageWireGuard(client, user.Id!, managed, user.ServerId ?? undefined),
+    [client, user.Id, managed, user.ServerId]
+  );
   const everyoneId = (user as AiostreamsUser).aiostreams?.everyone;
   React.useEffect(
     () => syncPreferences(client, user.Id!, everyoneId),

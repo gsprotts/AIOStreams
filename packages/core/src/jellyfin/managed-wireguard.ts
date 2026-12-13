@@ -32,8 +32,11 @@ export function validWireGuardKey(value: unknown): value is string {
   if (typeof value !== 'string' || !/^[A-Za-z0-9+/]{43}=$/.test(value))
     return false;
   const bytes = Buffer.from(value, 'base64');
-  return bytes.length === 32 && bytes.some((v) => v !== 0) &&
-    bytes.toString('base64') === value;
+  return (
+    bytes.length === 32 &&
+    bytes.some((v) => v !== 0) &&
+    bytes.toString('base64') === value
+  );
 }
 
 const endpoint = z.string().refine((v) => {
@@ -42,44 +45,65 @@ const endpoint = z.string().refine((v) => {
 });
 const peerSchema = z.object({
   publicKey: z.string().refine(validWireGuardKey),
-  address: z.string().refine((v) => v.endsWith('/32') && isIP(v.slice(0, -3)) === 4),
+  address: z
+    .string()
+    .refine((v) => v.endsWith('/32') && isIP(v.slice(0, -3)) === 4),
   endpoint,
   dns: z.string().refine((v) => isIP(v) === 4),
 });
 export type WireGuardPeer = z.infer<typeof peerSchema>;
 export type WireGuardProvision =
-  | ({ kind: 'gateway' } & WireGuardPeer)
-  | { kind: 'static'; config: string };
+  ({ kind: 'gateway' } & WireGuardPeer) | { kind: 'static'; config: string };
 
 export class WireGuardProvisionError extends Error {
-  constructor(readonly status: 400 | 403 | 503, message: string) {
+  constructor(
+    readonly status: 400 | 403 | 503,
+    message: string
+  ) {
     super(message);
   }
 }
-const unavailable = () => new WireGuardProvisionError(503, 'WireGuard provisioning unavailable');
-const denied = () => new WireGuardProvisionError(403, 'WireGuard device not authorised');
+const unavailable = () =>
+  new WireGuardProvisionError(503, 'WireGuard provisioning unavailable');
+const denied = () =>
+  new WireGuardProvisionError(403, 'WireGuard device not authorised');
 
 export interface WireGuardProvider {
-  provision(identity: WireGuardIdentity, publicKey?: unknown): Promise<WireGuardProvision>;
+  provision(
+    identity: WireGuardIdentity,
+    publicKey?: unknown
+  ): Promise<WireGuardProvision>;
 }
 
 /** A gateway can be self-hosted or an adapter for another provider. */
-export function gatewayWireGuardProvider(settings: Settings, request = fetch): WireGuardProvider {
+export function gatewayWireGuardProvider(
+  settings: Settings,
+  request = fetch
+): WireGuardProvider {
   return {
     async provision(identity, publicKey) {
       if (!validWireGuardKey(publicKey))
         throw new WireGuardProvisionError(400, 'Invalid WireGuard public key');
       try {
         const url = new URL(settings.url ?? '');
-        if ((url.protocol !== 'https:' &&
-             !(url.protocol === 'http:' && settings.allowInsecureGateway)) ||
-            url.username || url.password || url.search || url.hash ||
-            settings.secret.length < 32) throw unavailable();
+        if (
+          (url.protocol !== 'https:' &&
+            !(url.protocol === 'http:' && settings.allowInsecureGateway)) ||
+          url.username ||
+          url.password ||
+          url.search ||
+          url.hash ||
+          settings.secret.length < 32
+        )
+          throw unavailable();
         const response = await request(new URL('/v1/peers', url), {
           method: 'POST',
           redirect: 'error',
           signal: AbortSignal.timeout(12000),
-          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + settings.secret },
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'Bearer ' + settings.secret,
+          },
           body: JSON.stringify({ ...wireGuardIdentity(identity), publicKey }),
         });
         if (response.status === 403) throw denied();
@@ -115,21 +139,54 @@ export function staticWireGuardKey(text: string): string {
   }
   const own = sections.get('[Interface]');
   const peer = sections.get('[Peer]');
-  if (!own || !peer ||
-      [...own.keys()].some((k) => !['PrivateKey', 'Address', 'DNS', 'MTU'].includes(k)) ||
-      [...peer.keys()].some((k) => !['PublicKey', 'PresharedKey', 'Endpoint', 'AllowedIPs', 'PersistentKeepalive'].includes(k)))
+  if (
+    !own ||
+    !peer ||
+    [...own.keys()].some(
+      (k) => !['PrivateKey', 'Address', 'DNS', 'MTU'].includes(k)
+    ) ||
+    [...peer.keys()].some(
+      (k) =>
+        ![
+          'PublicKey',
+          'PresharedKey',
+          'Endpoint',
+          'AllowedIPs',
+          'PersistentKeepalive',
+        ].includes(k)
+    )
+  )
     throw unavailable();
   const key = own.get('PrivateKey');
   const peerKey = peer.get('PublicKey');
-  const addresses = own.get('Address')?.split(',').map((v) => v.trim()) ?? [];
-  const routes = peer.get('AllowedIPs')?.split(',').map((v) => v.trim()) ?? [];
-  if (!validWireGuardKey(key) || !validWireGuardKey(peerKey) ||
-      (peer.has('PresharedKey') && !validWireGuardKey(peer.get('PresharedKey'))) ||
-      !endpoint.safeParse(peer.get('Endpoint')).success ||
-      !addresses.some((v) => /^\d+\.\d+\.\d+\.\d+\/\d+$/.test(v) &&
-        isIP(v.split('/')[0]) === 4 && Number(v.split('/')[1]) <= 32) ||
-      !routes.includes('0.0.0.0/0') ||
-      !own.get('DNS')?.split(',').some((v) => isIP(v.trim()) === 4))
+  const addresses =
+    own
+      .get('Address')
+      ?.split(',')
+      .map((v) => v.trim()) ?? [];
+  const routes =
+    peer
+      .get('AllowedIPs')
+      ?.split(',')
+      .map((v) => v.trim()) ?? [];
+  if (
+    !validWireGuardKey(key) ||
+    !validWireGuardKey(peerKey) ||
+    (peer.has('PresharedKey') &&
+      !validWireGuardKey(peer.get('PresharedKey'))) ||
+    !endpoint.safeParse(peer.get('Endpoint')).success ||
+    !addresses.some(
+      (v) =>
+        /^\d+\.\d+\.\d+\.\d+\/\d+$/.test(v) &&
+        isIP(v.split('/')[0]) === 4 &&
+        Number(v.split('/')[1]) <= 32
+    ) ||
+    !routes.includes('0.0.0.0/0') ||
+    !own
+      .get('DNS')
+      ?.split(',')
+      .some((v) => isIP(v.trim()) === 4)
+  )
     throw unavailable();
   return key;
 }
@@ -141,7 +198,9 @@ export function staticWireGuardProvider(settings: Settings): WireGuardProvider {
         if (!settings.staticManifest) throw unavailable();
         const raw = await readFile(settings.staticManifest, 'utf8');
         if (raw.length > 4 * 1024 * 1024) throw unavailable();
-        const entries = z.record(z.string().regex(/^[a-f0-9]{64}$/), z.string()).parse(JSON.parse(raw));
+        const entries = z
+          .record(z.string().regex(/^[a-f0-9]{64}$/), z.string())
+          .parse(JSON.parse(raw));
         // A private key must never be handed out to more than one device.
         const seen = new Set<string>();
         for (const value of Object.values(entries)) {
@@ -160,11 +219,16 @@ export function staticWireGuardProvider(settings: Settings): WireGuardProvider {
   };
 }
 
-export async function provisionWireGuard(identity: WireGuardIdentity, publicKey?: unknown) {
+export async function provisionWireGuard(
+  identity: WireGuardIdentity,
+  publicKey?: unknown
+) {
   const settings = config.jellyfin.managedWireGuard;
   const provider = managedWireGuardPolicy(identity.userId, settings);
   if (!provider) throw denied();
-  return (provider === 'gateway'
-    ? gatewayWireGuardProvider(settings)
-    : staticWireGuardProvider(settings)).provision(identity, publicKey);
+  return (
+    provider === 'gateway'
+      ? gatewayWireGuardProvider(settings)
+      : staticWireGuardProvider(settings)
+  ).provision(identity, publicKey);
 }

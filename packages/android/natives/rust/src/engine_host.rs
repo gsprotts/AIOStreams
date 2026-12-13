@@ -70,7 +70,9 @@ pub extern "system" fn Java_io_github_viren070_aiostreams_natives_EngineHost_sta
                 incoming: false,
                 torrent: false,
                 usenet: false,
-                vpn: Some(host::Vpn::Wireguard { config: "[Interface]".into() }),
+                vpn: Some(host::Vpn::Wireguard {
+                    config: "[Interface]".into(),
+                }),
                 client_version: None,
                 managed_device: None,
             }));

@@ -7,7 +7,12 @@ import type {
   StreamStats,
 } from '@/lib/streams';
 import { appBridge, ask } from './bridge';
-import { managedWireGuard, effectiveTorrent, effectiveUsenet, BLOCKED_WIREGUARD } from './managed-wireguard';
+import {
+  managedWireGuard,
+  effectiveTorrent,
+  effectiveUsenet,
+  BLOCKED_WIREGUARD,
+} from './managed-wireguard';
 
 let opened = 0;
 
@@ -148,18 +153,23 @@ export function engineSettings() {
   return {
     upload: upload < 0 ? null : upload,
     cache: tv ? 0 : settings.engine.cache.read(),
-    incoming: managed.kind === 'manual' && settings.p2p.incoming.read() && !onPhone(),
+    incoming:
+      managed.kind === 'manual' && settings.p2p.incoming.read() && !onPhone(),
     clientVersion: appBridge()?.version ?? null,
     managedDevice: managed.kind === 'ready' ? managed.device : null,
     torrent: effectiveTorrent(settings.p2p.enabled.read(), managed),
     usenet: effectiveUsenet(settings.usenet.enabled.read(), managed),
     vpn:
       managed.kind !== 'manual'
-        ? { kind: 'wireguard', config: managed.kind === 'ready' ? managed.config : BLOCKED_WIREGUARD }
+        ? {
+            kind: 'wireguard',
+            config:
+              managed.kind === 'ready' ? managed.config : BLOCKED_WIREGUARD,
+          }
         : vpn === 'wireguard' && wireguard
-        ? { kind: 'wireguard', config: wireguard }
-        : vpn === 'network' && network
-          ? { kind: 'network', name: network }
-          : null,
+          ? { kind: 'wireguard', config: wireguard }
+          : vpn === 'network' && network
+            ? { kind: 'network', name: network }
+            : null,
   };
 }

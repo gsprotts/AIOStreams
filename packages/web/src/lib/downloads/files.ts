@@ -173,9 +173,14 @@ export function hostJob(
   const usenet = usenetRef(source);
   const engine = !!torrent || !!usenet;
   const managed = managedWireGuard();
-  const managedDevice = engine && managed.kind !== 'manual'
-    ? managed.kind === 'ready' ? managed.device : managed.kind === 'blocked' ? managed.device ?? 'unprovisioned' : 'unprovisioned'
-    : undefined;
+  const managedDevice =
+    engine && managed.kind !== 'manual'
+      ? managed.kind === 'ready'
+        ? managed.device
+        : managed.kind === 'blocked'
+          ? (managed.device ?? 'unprovisioned')
+          : 'unprovisioned'
+      : undefined;
   const job: HostJob = {
     id,
     title: place.base,

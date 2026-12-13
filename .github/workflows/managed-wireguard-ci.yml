@@ -18,6 +18,8 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
@@ -34,8 +36,12 @@ jobs:
       - run: pnpm run build
       - run: pnpm -F @aiostreams/web typecheck
       - run: pnpm -F @aiostreams/web lint
-      - name: Generate environment reference
-        run: pnpm gen:env-docs
+      - name: Check changed TypeScript formatting
+        run: git diff --name-only --diff-filter=ACM -z origin/main...HEAD -- '*.ts' '*.tsx' | xargs -0 -r pnpm exec prettier --check
+      - name: Generate and check environment reference
+        run: |
+          pnpm gen:env-docs
+          git diff --exit-code -- packages/docs/content/docs/configuration/environment-variables.mdx
       - uses: actions/upload-artifact@v7
         with:
           name: generated-env-reference

@@ -24,7 +24,9 @@ pub fn start(dir: PathBuf, emit: impl Fn(Outbound) + Send + 'static) {
                 incoming: false,
                 torrent: false,
                 usenet: false,
-                vpn: Some(host::Vpn::Wireguard { config: "[Interface]".into() }),
+                vpn: Some(host::Vpn::Wireguard {
+                    config: "[Interface]".into(),
+                }),
                 client_version: None,
                 managed_device: None,
             }));
