@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import * as constants from '../../utils/constants.js';
-import { seconds, byteSize, optionalUrlString } from './helpers.js';
+import { seconds, byteSize, optionalUrlString, commaSeparatedList } from './helpers.js';
 import type { RuntimeConfigSection } from '../types.js';
 
 /**
@@ -17,6 +17,71 @@ export const jellyfinSchema = {
     env: 'JELLYFIN_ENABLED',
     requiresRestart: false,
     secret: false,
+  },
+  managedWireGuard: {
+    enabled: {
+      schema: z.boolean(),
+      default: false,
+      label: 'Managed WireGuard',
+      description: 'Provision a separate WireGuard peer for each signed-in native app device.',
+      env: 'MANAGED_WIREGUARD_ENABLED',
+      requiresRestart: false,
+      secret: false,
+    },
+    provider: {
+      schema: z.enum(['gateway', 'static']),
+      default: 'gateway',
+      label: 'WireGuard provider',
+      description: 'Gateway registers device public keys through a provisioning API. Static reads pre-assigned device configurations from a local manifest.',
+      env: 'MANAGED_WIREGUARD_PROVIDER',
+      requiresRestart: false,
+      secret: false,
+    },
+    url: {
+      schema: optionalUrlString,
+      default: null,
+      label: 'Provisioning gateway URL',
+      description: 'Base URL of the operator-controlled WireGuard peer provisioning API.',
+      env: 'MANAGED_WIREGUARD_URL',
+      requiresRestart: false,
+      secret: false,
+    },
+    secret: {
+      schema: z.string(),
+      default: '',
+      label: 'Provisioning gateway secret',
+      description: 'Shared bearer secret of at least 32 characters. Never sent to the apps.',
+      env: 'MANAGED_WIREGUARD_SECRET',
+      requiresRestart: false,
+      secret: true,
+    },
+    allowInsecureGateway: {
+      schema: z.boolean(),
+      default: false,
+      label: 'Allow HTTP provisioning gateway',
+      description: 'Only enable for a trusted private network or encrypted tunnel.',
+      env: 'MANAGED_WIREGUARD_ALLOW_INSECURE_GATEWAY',
+      requiresRestart: false,
+      secret: false,
+    },
+    staticManifest: {
+      schema: z.string(),
+      default: '',
+      label: 'Static WireGuard manifest path',
+      description: 'Path to a read-only JSON file of device-specific WireGuard configurations on the server. Contains private keys; restrict file access.',
+      env: 'MANAGED_WIREGUARD_STATIC_MANIFEST',
+      requiresRestart: false,
+      secret: false,
+    },
+    users: {
+      schema: commaSeparatedList,
+      default: [] as string[],
+      label: 'Managed WireGuard users',
+      description: 'Jellyfin user IDs to provision. Empty applies to all users. Unlisted users retain their manual settings.',
+      env: 'MANAGED_WIREGUARD_USERS',
+      requiresRestart: false,
+      secret: false,
+    },
   },
   version: {
     schema: z

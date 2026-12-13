@@ -4,7 +4,8 @@ import { storage } from '@/lib/storage';
 import { appBridge } from './bridge';
 
 type State =
-  | { kind: 'checking' | 'blocked' | 'manual' }
+  | { kind: 'checking' | 'manual' }
+  | { kind: 'blocked'; device?: string }
   | { kind: 'ready'; config: string };
 
 let state: State = { kind: 'checking' };
@@ -19,7 +20,8 @@ export function useManagedWireGuard() {
 }
 function publish(next: State) {
   if (state.kind === next.kind &&
-      (state.kind !== 'ready' || (next.kind === 'ready' && state.config === next.config)))
+      (state.kind !== 'ready' || (next.kind === 'ready' && state.config === next.config)) &&
+      (state.kind !== 'blocked' || (next.kind === 'blocked' && state.device === next.device)))
     return;
   state = next;
   listeners.forEach((listener) => listener());
@@ -85,11 +87,13 @@ function configFor(keys: Keys, peer: Peer) {
 }
 
 /** Provision once per authenticated device and periodically revalidate its peer. */
-export function manageWireGuard(client: JellyfinClient, userId: string) {
+export function manageWireGuard(client: JellyfinClient, userId: string, advertised?: boolean) {
   if (!appBridge()?.torrents && !appBridge()?.usenet) return () => {};
   const key = 'aiostreams-managed-wg:' + JSON.stringify([client.base, userId, client.deviceId]);
   const marker = key + ':required';
   let live = true;
+  let device: string | undefined;
+  if (advertised) storage.set(marker, true);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let controller: AbortController | undefined;
   publish({ kind: 'checking' });
@@ -98,18 +102,29 @@ export function manageWireGuard(client: JellyfinClient, userId: string) {
     const signal = controller.signal;
     const timeout = setTimeout(() => controller?.abort(), 20000);
     try {
-      const policy = await client.get<{ enabled: boolean }>('/AIOStreams/ManagedWireGuard', undefined, signal);
+      const policy = await client.get<{ enabled: boolean; provider?: 'gateway' | 'static'; device?: string }>('/AIOStreams/ManagedWireGuard', undefined, signal);
       if (!live) return;
+      device = policy.device;
       if (policy.enabled === false) {
         storage.remove(marker);
         publish({ kind: 'manual' });
       } else if (policy.enabled === true) {
         storage.set(marker, true);
-        const keys = await deviceKeys(key);
-        if (!live || signal.aborted) return;
-        const peer = await client.request<Peer>('POST', '/AIOStreams/ManagedWireGuard',
-          { body: { publicKey: keys.publicKey }, signal });
-        if (live) publish({ kind: 'ready', config: configFor(keys, peer) });
+        if (policy.provider === 'static') {
+          if (!client.base.startsWith('https://')) throw new Error('HTTPS required');
+          const result = await client.request<{ kind: 'static'; config: string }>(
+            'POST', '/AIOStreams/ManagedWireGuard', { body: {}, signal }
+          );
+          if (result.kind !== 'static' || typeof result.config !== 'string' ||
+              !result.config.trim()) throw new Error('Invalid static configuration');
+          if (live) publish({ kind: 'ready', config: result.config });
+        } else {
+          const keys = await deviceKeys(key);
+          if (!live || signal.aborted) return;
+          const peer = await client.request<Peer>('POST', '/AIOStreams/ManagedWireGuard',
+            { body: { publicKey: keys.publicKey }, signal });
+          if (live) publish({ kind: 'ready', config: configFor(keys, peer) });
+        }
       } else {
         throw new Error('Unknown managed WireGuard policy');
       }
@@ -118,9 +133,9 @@ export function manageWireGuard(client: JellyfinClient, userId: string) {
       // A genuinely older server lacks the endpoint. Never downgrade a device
       // that has already seen a managed policy to direct traffic on a 404.
       const status = (error as { status?: number })?.status;
-      if (status === 404 && !storage.get<boolean>(marker) && state.kind !== 'ready')
+      if (status === 404 && !advertised && !storage.get<boolean>(marker) && state.kind !== 'ready')
         publish({ kind: 'manual' });
-      else publish({ kind: 'blocked' });
+      else publish({ kind: 'blocked', device });
     } finally {
       clearTimeout(timeout);
       if (live) timer = setTimeout(refresh, state.kind === 'blocked' || state.kind === 'checking' ? 15000 : 300000);

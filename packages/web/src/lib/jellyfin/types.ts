@@ -47,6 +47,7 @@ export type AiostreamsUser = UserDto & {
     /** Manages the other profiles' settings and everyone's. */
     owner?: boolean;
     everyone?: string;
+    managedWireGuard?: boolean;
   };
 };
 

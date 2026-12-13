@@ -300,7 +300,7 @@ export function StreamingCard() {
       title={t`Streaming on this device`}
       holds="device"
     >
-      {!manual && <SettingsRow label={t`Managed WireGuard`} help={managed.kind === 'ready' ? t`This server has supplied a device-specific VPN. Torrent playback is enabled.` : t`Waiting for the server to provision the VPN. Torrent and usenet traffic are blocked until it is ready.`}><span>{managed.kind === 'ready' ? t`Provisioned` : t`Not ready`}</span></SettingsRow>}
+      {!manual && <SettingsRow label={t`Managed WireGuard`} help={managed.kind === 'ready' ? t`This server has supplied a device-specific VPN. Torrent playback is enabled.` : t`Waiting for the server to provision the VPN. Torrent and usenet traffic are blocked until it is ready.`}><span>{managed.kind === 'ready' ? t`Provisioned` : t`Not ready`}{managed.kind === 'blocked' && managed.device && <span className="block break-all select-all text-xs">{managed.device}</span>}</span></SettingsRow>}
       {manual && streams.torrent && <TorrentSwitch />}
       {streams.usenet && (
         <Switch
