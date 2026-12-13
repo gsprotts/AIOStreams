@@ -35,9 +35,9 @@ router.post('/AIOStreams/ManagedWireGuard', jf(async (req, res, ctx) => {
     res.status(403).json({ Message: 'Managed WireGuard device not authorised' });
     return;
   }
-  // A static configuration carries a private key. Never return it over HTTP.
-  if (provider === 'static' && !req.secure) {
-    res.status(403).json({ Message: 'Static WireGuard requires HTTPS' });
+  // Both peer parameters and static private keys must be protected in transit.
+  if (!req.secure) {
+    res.status(403).json({ Message: 'Managed WireGuard requires HTTPS' });
     return;
   }
   try {

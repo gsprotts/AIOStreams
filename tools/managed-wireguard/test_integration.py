@@ -68,7 +68,7 @@ class IntegrationTests(unittest.TestCase):
                     "Endpoint = 192.0.2.1:51820", "AllowedIPs = 0.0.0.0/0", "PersistentKeepalive = 25"])
                 def native(expect):
                     env = dict(os.environ, WG_TEST_CONFIG=config, WG_TEST_EXPECT=expect, WG_TEST_URL="http://192.0.2.1:8080/")
-                    response = subprocess.run(["ip", "netns", "exec", client, probe, "managed_route_tests::wireguard_egress", "--exact", "--ignored", "--nocapture"],
+                    response = subprocess.run(["ip", "netns", "exec", client, probe, "worker::managed_route_tests::wireguard_egress", "--exact", "--ignored", "--nocapture"],
                                               env=env, capture_output=True, text=True, timeout=35)
                     self.assertEqual(response.returncode, 0, response.stdout + response.stderr)
                     self.assertIn("1 passed", response.stdout)

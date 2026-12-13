@@ -20,6 +20,8 @@ export interface HostFile {
   usenet?: UsenetRef;
   /** Where the engine asks which of the release's files this is, when it names none. */
   choose?: string;
+  /** A managed peer this file may use; never resume it on another account's route. */
+  managedDevice?: string;
   path: string;
   kind: 'video' | 'subtitle' | 'image';
   /** Sent with every request for the file, redirects included. */

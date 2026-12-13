@@ -150,6 +150,7 @@ export function engineSettings() {
     cache: tv ? 0 : settings.engine.cache.read(),
     incoming: managed.kind === 'manual' && settings.p2p.incoming.read() && !onPhone(),
     clientVersion: appBridge()?.version ?? null,
+    managedDevice: managed.kind === 'ready' ? managed.device : null,
     torrent: effectiveTorrent(settings.p2p.enabled.read(), managed),
     usenet: effectiveUsenet(settings.usenet.enabled.read(), managed),
     vpn:

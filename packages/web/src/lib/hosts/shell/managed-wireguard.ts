@@ -1,3 +1,4 @@
+/* eslint-disable lingui/no-unlocalized-strings -- WireGuard protocol fields and internal errors, not UI text. */
 import React from 'react';
 import type { JellyfinClient } from '@/lib/jellyfin/client';
 import { storage } from '@/lib/storage';
@@ -6,7 +7,7 @@ import { appBridge } from './bridge';
 type State =
   | { kind: 'checking' | 'manual' }
   | { kind: 'blocked'; device?: string }
-  | { kind: 'ready'; config: string };
+  | { kind: 'ready'; config: string; device: string };
 
 let state: State = { kind: 'checking' };
 const listeners = new Set<() => void>();
@@ -20,7 +21,7 @@ export function useManagedWireGuard() {
 }
 function publish(next: State) {
   if (state.kind === next.kind &&
-      (state.kind !== 'ready' || (next.kind === 'ready' && state.config === next.config)) &&
+      (state.kind !== 'ready' || (next.kind === 'ready' && state.config === next.config && state.device === next.device)) &&
       (state.kind !== 'blocked' || (next.kind === 'blocked' && state.device === next.device)))
     return;
   state = next;
@@ -116,20 +117,21 @@ export function manageWireGuard(client: JellyfinClient, userId: string, advertis
         publish({ kind: 'manual' });
       } else if (policy.enabled === true) {
         storage.set(marker, true);
+        if (!device || !/^[a-f0-9]{64}$/.test(device)) throw new Error('Invalid device identity');
+        if (!client.base.startsWith('https://')) throw new Error('HTTPS required');
         if (policy.provider === 'static') {
-          if (!client.base.startsWith('https://')) throw new Error('HTTPS required');
           const result = await client.request<{ kind: 'static'; config: string }>(
             'POST', '/AIOStreams/ManagedWireGuard', { body: {}, signal }
           );
           if (result.kind !== 'static' || typeof result.config !== 'string' ||
               !result.config.trim()) throw new Error('Invalid static configuration');
-          if (live) publish({ kind: 'ready', config: result.config });
+          if (live) publish({ kind: 'ready', config: result.config, device });
         } else {
           const keys = await deviceKeys(key);
           if (!live || signal.aborted) return;
           const peer = await client.request<Peer>('POST', '/AIOStreams/ManagedWireGuard',
             { body: { publicKey: keys.publicKey }, signal });
-          if (live) publish({ kind: 'ready', config: configFor(keys, peer) });
+          if (live) publish({ kind: 'ready', config: configFor(keys, peer), device });
         }
       } else {
         throw new Error('Unknown managed WireGuard policy');

@@ -27,6 +27,8 @@ system-wide client VPN and does not proxy HTTP playback.
    on the same network namespace; for a remote AIOStreams server bind to the
    private tunnel address and restrict source addresses in the firewall.
 
+The native app must connect to AIOStreams over HTTPS for managed provisioning.
+
 The gateway endpoint is `POST /v1/peers`, with bearer authentication and a JSON
 body containing `owner`, `device` (opaque 64-character lowercase hex IDs), and
 `publicKey` (base64 WireGuard public key). It returns `address` (IPv4 /32),

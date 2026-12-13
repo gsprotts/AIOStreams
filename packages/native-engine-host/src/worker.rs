@@ -252,7 +252,8 @@ impl Worker {
                     return;
                 }
                 let keeps_nothing = settings.cache == 0;
-                let route_changed = self.settings().vpn != settings.vpn;
+                let previous = self.settings();
+                let route_changed = previous.vpn != settings.vpn || previous.managed_device != settings.managed_device;
                 self.settings = Some(settings);
                 if route_changed {
                     // A new VPN must not inherit a running engine on the previous route.
@@ -347,6 +348,14 @@ impl Worker {
     }
 
     fn hold(&mut self, owner: Owner, held: Held, answer: Answer) {
+        let settings = self.settings();
+        if let Some(device) = held.managed_device.as_ref() {
+            if settings.managed_device.as_ref() != Some(device) ||
+                !matches!(settings.vpn, Some(Vpn::Wireguard { .. })) {
+                let _ = answer.send(Err("This download requires its original managed VPN".into()));
+                return;
+            }
+        }
         let options = StreamOptions {
             bitrate: None,
             verified_only: true,
@@ -862,6 +871,7 @@ fn defaults(profile: Profile) -> Settings {
         usenet: true,
         vpn: None,
         client_version: None,
+        managed_device: None,
     }
 }
 

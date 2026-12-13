@@ -90,6 +90,8 @@ pub struct Held {
     /// files are posted as `{"Files": [{"Name", "Size"}]}`, and the answer's `Index` picks
     /// one. Without it, the largest.
     pub choose: Option<String>,
+    /// The managed peer a persisted download is allowed to use.
+    pub managed_device: Option<String>,
 }
 
 /// A file the page may choose, by its selector.
@@ -115,6 +117,8 @@ pub struct Settings {
     pub vpn: Option<Vpn>,
     /// The app's version.
     pub client_version: Option<String>,
+    /// The currently provisioned account/device route, if any.
+    pub managed_device: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]

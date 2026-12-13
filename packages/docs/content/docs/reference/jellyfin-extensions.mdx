@@ -514,5 +514,5 @@ The user DTO's `aiostreams.managedWireGuard` boolean advertises the user's polic
 When enabled, `POST /AIOStreams/ManagedWireGuard` with `{ publicKey }` provisions a gateway
 peer and returns `{ kind: "gateway", address, publicKey, endpoint, dns }`. The client assembles its
 own configuration. For static provisioning send an empty object; the response is
-`{ kind: "static", config }` and requires HTTPS. Both endpoints reject API keys and
+`{ kind: "static", config }` and requires HTTPS. All provisioning POST requests require HTTPS. Both endpoints reject API keys and
 tokens whose device claim does not match the request. Responses must not be cached.
