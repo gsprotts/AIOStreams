@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { configSessionToken, hasConfigSessionCookie } from './config-session';
 import { JellyfinClient, JellyfinError } from './client';
 import { currentHost } from '@/lib/hosts';
+import { manageWireGuard } from '@/lib/hosts/shell/managed-wireguard';
 import {
   clearCredentials,
   readCredentials,
@@ -473,6 +474,7 @@ export function SessionProvider({
 }) {
   const others = React.useRef(new Map<string, Promise<JellyfinClient>>());
   React.useEffect(() => others.current.clear(), [client]);
+  React.useEffect(() => manageWireGuard(client, user.Id!), [client, user.Id]);
   const everyoneId = (user as AiostreamsUser).aiostreams?.everyone;
   React.useEffect(
     () => syncPreferences(client, user.Id!, everyoneId),

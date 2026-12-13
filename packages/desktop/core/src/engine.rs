@@ -17,6 +17,16 @@ static HOST: OnceLock<Host> = OnceLock::new();
 pub fn start(dir: PathBuf, emit: impl Fn(Outbound) + Send + 'static) {
     match Host::start(dir, Profile::Desktop, move |m| emit(Outbound::Stream(m))) {
         Ok(host) => {
+            // Background downloads must not start on the engine's direct-route defaults.
+            host.send(host::Request::EngineSettings(host::Settings {
+                upload: Some(0),
+                cache: 0,
+                incoming: false,
+                torrent: false,
+                usenet: false,
+                vpn: Some(host::Vpn::Wireguard { config: "[Interface]".into() }),
+                client_version: None,
+            }));
             let _ = HOST.set(host);
         }
         Err(e) => log::warn!("engine host not started: {e}"),

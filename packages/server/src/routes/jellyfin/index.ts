@@ -29,6 +29,7 @@ import imagesRouter from './images.js';
 import playstateRouter from './playstate.js';
 import playlistsRouter from './playlists.js';
 import webRouter from './web.js';
+import managedWireGuardRouter from './managed-wireguard.js';
 import { jellyfinWebRoot } from '../../app.js';
 
 export const jellyfinCors: express.RequestHandler = (req, res, next) => {
@@ -206,6 +207,7 @@ export function createJellyfinRouter(): Router {
   );
 
   router.use(jellyfinContext);
+  router.use(managedWireGuardRouter);
   router.use(webRouter);
   router.use(systemRouter);
   router.use(syncPlayRouter);

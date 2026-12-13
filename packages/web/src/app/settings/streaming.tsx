@@ -10,6 +10,7 @@ import { Textarea } from '@aiostreams/ui/textarea';
 import { formatBytes, formatSpeed } from '@aiostreams/ui/core/format';
 import { currentHost } from '@/lib/hosts';
 import { appBridge } from '@/lib/hosts/shell/bridge';
+import { useManagedWireGuard, effectiveTorrent, effectiveUsenet } from '@/lib/hosts/shell/managed-wireguard';
 import {
   settings,
   useSetting,
@@ -281,11 +282,13 @@ export function StreamingCard() {
   const [cache, setCache] = useSetting(settings.engine.cache);
   const [incoming, setIncoming] = useSetting(settings.p2p.incoming);
   const [vpn, setVpn] = useSetting(settings.engine.vpn);
+  const managed = useManagedWireGuard();
+  const manual = !appBridge() || managed.kind === 'manual';
   if (!streams || (!streams.torrent && !streams.usenet)) return null;
   const tv = !!appBridge()?.tv;
   const desktop = host.name === 'desktop';
-  const torrents = streams.torrent && p2p;
-  const usenets = streams.usenet && usenet;
+  const torrents = streams.torrent && effectiveTorrent(p2p, managed);
+  const usenets = streams.usenet && effectiveUsenet(usenet, managed);
   const vpnLabels = {
     off: t`Off`,
     wireguard: t`WireGuard file`,
@@ -297,7 +300,8 @@ export function StreamingCard() {
       title={t`Streaming on this device`}
       holds="device"
     >
-      {streams.torrent && <TorrentSwitch />}
+      {!manual && <SettingsRow label={t`Managed WireGuard`} help={managed.kind === 'ready' ? t`This server has supplied a device-specific VPN. Torrent playback is enabled.` : t`Waiting for the server to provision the VPN. Torrent and usenet traffic are blocked until it is ready.`}><span>{managed.kind === 'ready' ? t`Provisioned` : t`Not ready`}</span></SettingsRow>}
+      {manual && streams.torrent && <TorrentSwitch />}
       {streams.usenet && (
         <Switch
           side="right"
@@ -336,7 +340,7 @@ export function StreamingCard() {
       )}
       {(torrents || usenets) && (
         <SettingsAdvanced>
-          {torrents && !onPhone() && (
+          {manual && torrents && !onPhone() && (
             <Switch
               side="right"
               label={t`Accept incoming connections`}
@@ -346,7 +350,7 @@ export function StreamingCard() {
             />
           )}
           {usenets && <UserAgentInput />}
-          <Select
+          {manual && <><Select
             label={t`VPN`}
             help={t`Sends this device's torrent and usenet traffic through a VPN. While the VPN isn't up, that traffic stops rather than leaving another way. Versions that play from a link go straight to the player and don't use it.`}
             options={VPN_KINDS.filter((k) => k !== 'network' || desktop).map(
@@ -356,7 +360,7 @@ export function StreamingCard() {
             onValueChange={(v) => setVpn(v as VpnKind)}
           />
           {vpn === 'wireguard' && <WireguardRow />}
-          {vpn === 'network' && desktop && <NetworkSelect streams={streams} />}
+          {vpn === 'network' && desktop && <NetworkSelect streams={streams} />}</>}
         </SettingsAdvanced>
       )}
     </SettingsCard>

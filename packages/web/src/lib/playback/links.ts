@@ -1,6 +1,7 @@
 import { t } from '@lingui/core/macro';
 import { currentHost } from '@/lib/hosts';
 import { settings } from '@/lib/settings';
+import { effectiveTorrent } from '@/lib/hosts/shell/managed-wireguard';
 import type { TorrentRef } from '@/lib/streams';
 import { youTubeId } from './trailers';
 
@@ -126,7 +127,7 @@ export function linkProblem(link: PlayLink | null): LinkProblem | null {
     case 'torrent':
       if (!host.streams?.torrent)
         return { reason: t`This device can't play torrents.` };
-      return settings.p2p.enabled.read()
+      return effectiveTorrent(settings.p2p.enabled.read())
         ? null
         : {
             reason: t`Turn on Play torrent versions in settings to play torrents.`,
