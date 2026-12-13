@@ -1,0 +1,181 @@
+name: Managed WireGuard validation and apps
+
+on:
+  push:
+    branches: ['feat/managed-wireguard-provisioning']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: managed-wireguard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Gateway unit tests
+        run: python -m unittest discover -s tools/managed-wireguard -p 'test_*.py' -v
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -F core test
+      - run: pnpm -F server test
+      - run: pnpm run build
+      - run: pnpm -F @aiostreams/web typecheck
+      - run: pnpm -F @aiostreams/web build:standalone
+      - uses: actions/upload-artifact@v7
+        with:
+          name: standalone-web-${{ github.sha }}
+          path: packages/web/dist-standalone
+          if-no-files-found: error
+          retention-days: 14
+
+  android:
+    runs-on: ubuntu-latest
+    needs: validate
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: standalone-web-${{ github.sha }}
+          path: packages/web/dist-standalone
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk,cargo-about@0.9.2
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: packages/android/natives/rust
+      - name: Install pinned Android SDK components
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses >/dev/null || true
+          pinned() { sed -n "s/^$1 = \"\(.*\)\"/\1/p" packages/android/gradle/libs.versions.toml; }
+          "$sdkmanager" --install "platforms;android-37.2" "ndk;$(pinned android-ndk)" "cmake;$(pinned android-cmake)"
+      - name: Build debug APKs
+        working-directory: packages/android
+        run: ./gradlew :app:assembleDebug
+      - name: Verify APK signatures
+        run: |
+          set -euo pipefail
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          shopt -s nullglob
+          apks=(packages/android/app/build/outputs/apk/debug/*.apk)
+          test "${#apks[@]}" -gt 0
+          for apk in "${apks[@]}"; do "$signer" verify --verbose "$apk"; done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-debug-${{ github.sha }}
+          path: packages/android/app/build/outputs/apk/debug/*.apk
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
+
+  desktop:
+    needs: validate
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows-x64
+            target: x86_64-pc-windows-msvc
+          - os: ubuntu-24.04
+            platform: linux-x64
+            target: x86_64-unknown-linux-gnu
+          - os: macos-15
+            platform: macos-arm64
+            target: aarch64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: standalone-web-${{ github.sha }}
+          path: packages/web/dist-standalone
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev dpkg-dev libva2 libva-drm2 libdrm2 libegl1 libpulse0 libasound2t64 libfontconfig1 xvfb xauth
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: packages/desktop
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about@0.9.2
+      - if: runner.os == 'Windows'
+        run: ./packages/desktop/scripts/fetch-libs.ps1 -Arch x86_64
+      - if: runner.os == 'Linux'
+        run: ./packages/desktop/scripts/fetch-libs-linux.sh x86_64
+      - if: runner.os == 'macOS'
+        run: ./packages/desktop/scripts/fetch-libs-macos.sh
+      - name: Rust tests and release build
+        working-directory: packages/desktop
+        run: |
+          cargo test --locked
+          cargo build --release --locked
+      - name: Generate crate license notices
+        working-directory: packages/desktop
+        shell: bash
+        run: |
+          mkdir -p licences
+          cargo about generate --config about.toml --target "${{ matrix.target }}" about.hbs -o "licences/${{ matrix.target }}.html"
+          cargo about generate --config about.toml --target "${{ matrix.target }}" --format json -o "licences/${{ matrix.target }}.json"
+      - name: Package Windows portable app
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $stage = New-Item -ItemType Directory -Force stage
+          Copy-Item packages/desktop/target/release/aiostreams-desktop.exe $stage
+          Copy-Item packages/desktop/vendor/x86_64/*.dll $stage
+          Copy-Item packages/desktop/vendor/x86_64/licenses "$stage/licenses" -Recurse
+          Copy-Item packages/desktop/vendor/x86_64/vulkan "$stage/vulkan" -Recurse
+          Copy-Item packages/desktop/THIRD-PARTY.md $stage
+          Copy-Item packages/web/dist-standalone "$stage/web" -Recurse
+          Copy-Item packages/desktop/licences/${{ matrix.target }}.html "$stage/third-party-licenses.html"
+          Copy-Item packages/desktop/licences/${{ matrix.target }}.json "$stage/third-party-licenses.json"
+          New-Item -ItemType Directory -Force artifacts
+          Compress-Archive -Path stage/* -DestinationPath artifacts/aiostreams-windows-x64.zip
+      - name: Package Linux deb
+        if: runner.os == 'Linux'
+        run: |
+          ./packages/desktop/scripts/make-deb.sh artifacts/aiostreams-linux-x64.deb
+          dpkg-deb --info artifacts/aiostreams-linux-x64.deb
+      - name: Package macOS application
+        if: runner.os == 'macOS'
+        run: |
+          cp packages/desktop/licences/${{ matrix.target }}.html packages/desktop/target/third-party-licenses.html
+          cp packages/desktop/licences/${{ matrix.target }}.json packages/desktop/target/third-party-licenses.json
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' packages/desktop/Cargo.toml | head -1)
+          ./packages/desktop/scripts/make-app-macos.sh "$version" stage
+          mkdir -p artifacts
+          ditto -c -k --keepParent stage/AIOStreams.app artifacts/aiostreams-macos-arm64.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.platform }}-${{ github.sha }}
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 14
