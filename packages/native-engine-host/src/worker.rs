@@ -934,6 +934,22 @@ mod managed_route_tests {
         assert_eq!(worker.generation, 1);
     }
     #[test]
+    fn managed_download_cannot_use_another_route() {
+        let (inputs, _) = std::sync::mpsc::channel();
+        let mut worker = Worker {
+            dir: PathBuf::new(), profile: Profile::Desktop, emit: Box::new(|_| {}),
+            settings: None, generation: 0, route_tasks: Vec::new(), server: None,
+            running: None, usenet: None, way_out: None, streams: HashMap::new(),
+            idle_since: None, inputs,
+        };
+        let (answer, result) = std::sync::mpsc::sync_channel(1);
+        let held = Held { managed_device: Some("original-device".into()), ..Held::default() };
+        worker.hold(Owner::App("download".into()), held, answer);
+        assert_eq!(result.recv().unwrap(), Err("This download requires its original managed VPN".into()));
+        assert!(worker.way_out.is_none());
+    }
+
+    #[test]
     #[ignore = "requires the WireGuard integration network namespace"]
     fn wireguard_egress() {
         let config = std::env::var("WG_TEST_CONFIG").unwrap();
