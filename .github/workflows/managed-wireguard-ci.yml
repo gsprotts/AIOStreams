@@ -33,6 +33,14 @@ jobs:
       - run: pnpm -F server test
       - run: pnpm run build
       - run: pnpm -F @aiostreams/web typecheck
+      - run: pnpm -F @aiostreams/web lint
+      - name: Generate environment reference
+        run: pnpm gen:env-docs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: generated-env-reference
+          path: packages/docs/content/docs/configuration/environment-variables.mdx
+          if-no-files-found: error
       - run: pnpm -F @aiostreams/web build:standalone
       - uses: actions/upload-artifact@v7
         with:
@@ -135,8 +143,22 @@ jobs:
       - name: Rust tests and release build
         working-directory: packages/desktop
         run: |
+          cargo fmt --check
           cargo test --locked
+          cargo test --locked -p host
           cargo build --release --locked
+      - name: Real WireGuard tunnel integration
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends wireguard-tools iproute2 iputils-ping
+          cd packages/desktop
+          cargo test --locked -p host --lib --no-run --message-format=json > /tmp/wg-test-build.json
+          probe=$(jq -r 'select(.reason == "compiler-artifact" and .target.name == "host" and .profile.test == true) | .executable // empty' /tmp/wg-test-build.json | tail -1)
+          test -n "$probe"
+          cd ../..
+          sudo env WG_INTEGRATION=1 WG_NATIVE_TEST="$probe" python3 -m unittest discover -s tools/managed-wireguard -p 'test_integration.py' -v
       - name: Generate crate license notices
         working-directory: packages/desktop
         shell: bash

@@ -923,4 +923,29 @@ mod managed_route_tests {
         assert!(worker.way_out().is_err());
         assert_eq!(worker.generation, 1);
     }
+    #[test]
+    #[ignore = "requires the WireGuard integration network namespace"]
+    fn wireguard_egress() {
+        let config = std::env::var("WG_TEST_CONFIG").unwrap();
+        let url = std::env::var("WG_TEST_URL").unwrap();
+        let expected = std::env::var("WG_TEST_EXPECT").unwrap();
+        let direct = net::Route::direct().http("test".into(), Duration::from_secs(5));
+        let body = direct.get(&url).call().unwrap().body_mut().read_to_string().unwrap();
+        assert_eq!(body, "192.0.2.2");
+        let result = net::WireGuard::parse(&config)
+            .ok()
+            .and_then(|config| net::Route::wireguard(config, None).ok())
+            .and_then(|route| {
+                let agent = route.http("test".into(), Duration::from_secs(8));
+                agent.get(&url).call().ok()
+                    .and_then(|mut response| response.body_mut().read_to_string().ok())
+            });
+        if expected == "connected" {
+            assert_eq!(result.as_deref(), Some("10.70.0.2"));
+        } else {
+            assert_eq!(expected, "blocked");
+            assert!(result.is_none(), "VPN must not fall back to direct traffic");
+        }
+    }
+
 }
