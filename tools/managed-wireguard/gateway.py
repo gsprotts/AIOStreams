@@ -4,6 +4,8 @@ import argparse
 import base64
 import binascii
 import hmac
+import fcntl
+from contextlib import contextmanager
 import ipaddress
 import json
 import os
@@ -43,6 +45,8 @@ class Gateway:
         if not 1 <= int(endpoint.rsplit(":", 1)[1]) <= 65535:
             raise ValueError("invalid endpoint port")
         self.dns = str(ipaddress.IPv4Address(dns))
+        if not 1 <= limit <= 1024:
+            raise ValueError('invalid device limit')
         self.limit = limit
         self.run = runner or self.wg
         with self.connect() as con:
@@ -54,13 +58,23 @@ class Gateway:
     def connect(self):
         return sqlite3.connect(self.db, timeout=10)
 
+    @contextmanager
+    def locked(self):
+        # Serialize the HTTP service and administrative commands across processes.
+        with LOCK, open(self.db + '.lock', 'a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(lock, fcntl.LOCK_UN)
+
     def wg(self, *args):
         return subprocess.run(["wg", *args], check=True, capture_output=True,
                               text=True, timeout=10).stdout.strip()
 
     def reconcile(self):
         # Restore active peers after interface restart; never restore revoked peers.
-        with LOCK, self.connect() as con:
+        with self.locked(), self.connect() as con:
             for pub, address, revoked in con.execute("SELECT public_key,address,revoked FROM peers"):
                 if revoked:
                     self.run("set", self.interface, "peer", pub, "remove")
@@ -71,13 +85,15 @@ class Gateway:
         if not isinstance(owner, str) or not ID.fullmatch(owner) or not isinstance(device, str) or not ID.fullmatch(device):
             raise ValueError("invalid identity")
         pub = key(public_key)
-        with LOCK, self.connect() as con:
+        with self.locked(), self.connect() as con:
             con.execute("BEGIN IMMEDIATE")
             row = con.execute("SELECT owner,public_key,address,revoked FROM peers WHERE device=?", (device,)).fetchone()
             if row:
                 if row[0] != owner or row[1] != pub or row[3]:
                     raise Denied("device revoked or key changed")
                 address = row[2]
+                if ipaddress.IPv4Address(address) not in self.pool:
+                    raise Denied('existing peer outside configured pool')
             else:
                 if con.execute("SELECT count(*) FROM peers WHERE owner=? AND revoked=0", (owner,)).fetchone()[0] >= self.limit:
                     raise Denied("device limit reached")
@@ -100,7 +116,7 @@ class Gateway:
                     "endpoint": self.endpoint, "dns": self.dns}
 
     def revoke(self, device):
-        with LOCK, self.connect() as con:
+        with self.locked(), self.connect() as con:
             row = con.execute("SELECT public_key FROM peers WHERE device=?", (device,)).fetchone()
             if not row:
                 raise ValueError("unknown device")

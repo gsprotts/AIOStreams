@@ -87,9 +87,15 @@ function configFor(keys: Keys, peer: Peer) {
 }
 
 /** Provision once per authenticated device and periodically revalidate its peer. */
-export function manageWireGuard(client: JellyfinClient, userId: string, advertised?: boolean) {
+export function manageWireGuard(client: JellyfinClient, userId: string, advertised?: boolean, serverId?: string) {
   if (!appBridge()?.torrents && !appBridge()?.usenet) return () => {};
-  const key = 'aiostreams-managed-wg:' + JSON.stringify([client.base, userId, client.deviceId]);
+  const key = 'aiostreams-managed-wg:' + JSON.stringify([serverId || client.base, userId, client.deviceId]);
+  const previous = 'aiostreams-managed-wg:' + JSON.stringify([client.base, userId, client.deviceId]);
+  if (previous !== key && !storage.get<Keys>(key)) {
+    const saved = storage.get<Keys>(previous);
+    if (saved) storage.set(key, saved);
+    if (storage.get<boolean>(previous + ':required')) storage.set(key + ':required', true);
+  }
   const marker = key + ':required';
   let live = true;
   let device: string | undefined;
