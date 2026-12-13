@@ -13,6 +13,7 @@ val native = layout.projectDirectory.dir("rust")
 val rust = tasks.register<CargoNdkBuild>("buildRust") {
     workspace = native
     sources.from(fileTree(native) { exclude("target/**", "**/*.md") })
+    sources.from(fileTree(native.dir("../../../native-engine-host")) { exclude("target/**", "**/*.md") })
     crate = "aiostreams-native-android"
     abis = shippedAbis
     minSdk = checkNotNull(android.defaultConfig.minSdk)
@@ -23,6 +24,7 @@ val rust = tasks.register<CargoNdkBuild>("buildRust") {
 val licenses = tasks.register<CargoAbout>("crateLicenses") {
     workspace = native
     sources.from(fileTree(native) { include("Cargo.lock", "about.toml", "**/Cargo.toml"); exclude("target/**") })
+    sources.from(native.dir("../../../native-engine-host").file("Cargo.toml"))
     assets = layout.buildDirectory.dir("cargo/assets")
 }
 

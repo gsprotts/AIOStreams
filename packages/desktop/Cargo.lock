@@ -1593,7 +1593,6 @@ dependencies = [
 [[package]]
 name = "host"
 version = "1.2.11"
-source = "git+https://github.com/AIOStreams/engine?tag=v1.2.11#89948f22de1d96ea24fbb9b42e07d1c138841e84"
 dependencies = [
  "log",
  "net",
