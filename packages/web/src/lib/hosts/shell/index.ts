@@ -12,6 +12,7 @@ import { appBridge, ask, bridgeStore, type ShellAnswer } from './bridge';
 import { desktopHost, setupDesktop } from './desktop';
 import { playerSettings } from './player';
 import { engineSettings } from './streams';
+import { onManagedWireGuardChange } from './managed-wireguard';
 import { onUpscalingChange } from '@/lib/playback/upscaling';
 
 export type UpdateState = ShellAnswer<'update-state'>;
@@ -92,12 +93,14 @@ export function ShellSetup() {
     apply();
     checkForUpdates(channel);
     const unsubscribeSettings = onSettingsChange(apply);
+    const unsubscribeManaged = onManagedWireGuardChange(apply);
     const unsubscribeUpscaling = onUpscalingChange(apply);
     const teardown =
       shell.platform === 'android' ? setupAndroid() : setupDesktop();
     shell.send({ type: 'player-sync' });
     return () => {
       unsubscribeSettings();
+      unsubscribeManaged();
       unsubscribeUpscaling();
       teardown();
     };

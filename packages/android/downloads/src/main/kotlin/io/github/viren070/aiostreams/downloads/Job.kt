@@ -27,6 +27,7 @@ data class SpecFile(
     val torrent: JsonObject? = null,
     val usenet: JsonObject? = null,
     val choose: String? = null,
+    val managedDevice: String? = null,
 ) {
     /** The release for [EngineFiles.hold], when the file is one's. */
     fun held(): String? {
@@ -35,6 +36,7 @@ data class SpecFile(
             torrent?.let { put("torrent", it) }
             usenet?.let { put("usenet", it) }
             choose?.let { put("choose", it) }
+            managedDevice?.let { put("managedDevice", it) }
         }.toString()
     }
 }

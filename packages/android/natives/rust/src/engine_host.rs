@@ -63,6 +63,19 @@ pub extern "system" fn Java_io_github_viren070_aiostreams_natives_EngineHost_sta
     })();
     match started {
         Ok(host) => {
+            // Background downloads must not start on the engine's direct-route defaults.
+            host.send(host::Request::EngineSettings(host::Settings {
+                upload: Some(0),
+                cache: 0,
+                incoming: false,
+                torrent: false,
+                usenet: false,
+                vpn: Some(host::Vpn::Wireguard {
+                    config: "[Interface]".into(),
+                }),
+                client_version: None,
+                managed_device: None,
+            }));
             let _ = HOST.set(host);
         }
         Err(e) => log::warn!("engine host not started: {e}"),

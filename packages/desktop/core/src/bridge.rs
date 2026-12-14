@@ -323,6 +323,12 @@ pub struct DownloadFile {
     pub usenet: Option<host::UsenetSource>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub choose: Option<String>,
+    #[serde(
+        default,
+        rename = "managedDevice",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub managed_device: Option<String>,
 }
 
 /// A file the page writes itself, such as the item's details.

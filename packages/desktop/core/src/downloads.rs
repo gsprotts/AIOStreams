@@ -614,6 +614,7 @@ fn work(
                 torrent: file.torrent.clone(),
                 usenet: file.usenet.clone(),
                 choose: file.choose.clone(),
+                managed_device: file.managed_device.clone(),
             });
             let fetched = match engine {
                 Some(source) if !path.exists() => {

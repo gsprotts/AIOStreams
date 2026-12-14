@@ -4,6 +4,7 @@ import { backdropUrl, logoUrl, posterUrl } from '@/lib/artwork/urls';
 import { requiredHeaders } from '@/lib/playback/stream';
 import { textSubtitles, subtitleUrl } from '@/lib/subtitles/tracks';
 import { torrentRef, usenetRef } from '@/lib/streams';
+import { managedWireGuard } from '@/lib/hosts/shell/managed-wireguard';
 import type { BaseItemDto, SourceInfo } from '@/lib/jellyfin/types';
 import type { HostFile, HostJob } from './types';
 
@@ -171,6 +172,15 @@ export function hostJob(
   const torrent = torrentRef(source);
   const usenet = usenetRef(source);
   const engine = !!torrent || !!usenet;
+  const managed = managedWireGuard();
+  const managedDevice =
+    engine && managed.kind !== 'manual'
+      ? managed.kind === 'ready'
+        ? managed.device
+        : managed.kind === 'blocked'
+          ? (managed.device ?? 'unprovisioned')
+          : 'unprovisioned'
+      : undefined;
   const job: HostJob = {
     id,
     title: place.base,
@@ -178,6 +188,7 @@ export function hostJob(
     files: [
       {
         url: engine ? '' : video,
+        managedDevice,
         torrent,
         usenet,
         choose: engine

@@ -3,6 +3,10 @@ import { currentHost } from '@/lib/hosts';
 import { settings } from '@/lib/settings';
 import { storage } from '@/lib/storage';
 import { appBridge } from '@/lib/hosts/shell/bridge';
+import {
+  effectiveTorrent,
+  effectiveUsenet,
+} from '@/lib/hosts/shell/managed-wireguard';
 
 type Platform = 'ios' | 'android' | 'macos';
 
@@ -158,8 +162,14 @@ export function playerSupport(): PlaySupport {
   return {
     headers: page && !!host.playerFeatures?.includes('headers'),
     youtube: page && !!host.resolveYouTube,
-    torrent: page && !!host.streams?.torrent && settings.p2p.enabled.read(),
-    usenet: page && !!host.streams?.usenet && settings.usenet.enabled.read(),
+    torrent:
+      page &&
+      !!host.streams?.torrent &&
+      effectiveTorrent(settings.p2p.enabled.read()),
+    usenet:
+      page &&
+      !!host.streams?.usenet &&
+      effectiveUsenet(settings.usenet.enabled.read()),
   };
 }
 

@@ -1,0 +1,15 @@
+services:
+  wireguard-provisioner:
+    build: .
+    network_mode: host
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN]
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - peers:/var/lib/aiostreams-wg
+volumes:
+  peers:

@@ -10,6 +10,11 @@ import { useSession } from './session';
 import { playerSupport, type PlaySupport } from '@/lib/playback/player-choice';
 import { deviceProfile } from '@/lib/playback/device-profile';
 import { settings, useSetting } from '@/lib/settings';
+import {
+  useManagedWireGuard,
+  effectiveTorrent,
+  effectiveUsenet,
+} from '@/lib/hosts/shell/managed-wireguard';
 import { mayConvert } from '@/lib/playback/quality';
 import { textSubtitles } from '@/lib/subtitles/tracks';
 import type {
@@ -137,8 +142,11 @@ export function usePlaybackInfoOptions() {
   const request = usePlaybackInfoRequest();
   const key = useKey();
   const maxBitrate = useMaxBitrate();
-  const [p2p] = useSetting(settings.p2p.enabled);
-  const [usenet] = useSetting(settings.usenet.enabled);
+  const [manualP2p] = useSetting(settings.p2p.enabled);
+  const [manualUsenet] = useSetting(settings.usenet.enabled);
+  const managed = useManagedWireGuard();
+  const p2p = effectiveTorrent(manualP2p, managed);
+  const usenet = effectiveUsenet(manualUsenet, managed);
   return React.useCallback(
     (
       itemId: string,

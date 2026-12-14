@@ -7,6 +7,7 @@ import {
   isConfigUuid,
   liveCatalogs,
   mintToken,
+  managedWireGuardPolicy,
   profileUserId,
   quickConnectConsume,
   resolveConfigAlias,
@@ -147,6 +148,9 @@ export function userDto(
       profile: profile.id,
       owner: isOwner(profile),
       everyone: everyoneUserId(uuid),
+      managedWireGuard: !!managedWireGuardPolicy(
+        profileUserId(uuid, profile.id)
+      ),
     },
     Policy: opts.forKey
       ? userPolicy({

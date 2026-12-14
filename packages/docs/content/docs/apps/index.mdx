@@ -55,6 +55,15 @@ The desktop and Android apps have their own engine for the two kinds of stream t
 
 Under **Advanced**, **VPN** sends this traffic through a WireGuard tunnel the app runs itself, or in the desktop app through one network, such as a VPN app's. What was played stays on the device up to **Keep on disk**, so going back or watching again needs no download, and [downloads](/apps/offline) of these versions use the engine too.
 
+### Managed WireGuard
+
+An AIOStreams administrator can enable managed WireGuard under **Dashboard → Settings → Media server**.
+On the Android and desktop apps, a signed-in device obtains its own WireGuard peer from the configured provider.
+The gateway provider keeps the device's private key on the device; the static provider assigns an existing
+configuration to its displayed device ID and requires HTTPS. The app turns on torrent playback when provisioning
+succeeds. It does not route ordinary HTTP playback or other apps through this tunnel. See the
+[deployment guide](/getting-started/deployment#managed-wireguard) for setup and limitations.
+
 In a browser and on LG and Samsung TVs, these versions are left out. A [torrent engine on your own instance](/guides/torrents) turns torrents into ordinary streams, which play there too.
 
 ## What it has

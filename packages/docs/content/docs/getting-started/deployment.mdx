@@ -267,3 +267,23 @@ sudo install aiostreams-engine /usr/local/bin/
 Use `linux-arm64` on arm64. On Windows, take `aiostreams-engine-windows-amd64.zip`, or `windows-arm64` on ARM, and set `ENGINE_PATH` to the `aiostreams-engine.exe` inside. On macOS, take `macos-arm64` or `macos-amd64`; a copy downloaded in a browser needs `xattr -d com.apple.quarantine aiostreams-engine` before it runs, as the builds aren't signed.
 
 Download it again when an update changes `ENGINE_VERSION`.
+
+## Managed WireGuard
+
+For native app torrent and usenet traffic, an administrator can select a managed provider under
+**Dashboard → Settings → Media server → Managed WireGuard**. The feature is off by default. Native apps must connect over HTTPS.
+The optional user ID list restricts it to selected profiles; every enrolled device gets its own peer.
+The device generates its key locally with the gateway provider. An external provider can implement the
+same provisioning contract. Alternatively select Static and mount a read-only manifest of unique
+device configurations; only HTTPS clients can retrieve a static configuration.
+
+The self-hosted gateway's [Docker Compose and operational instructions](https://github.com/gsprotts/AIOStreams/tree/feat/managed-wireguard-provisioning/tools/managed-wireguard)
+describe the dedicated WireGuard interface, firewall, forwarding and NAT prerequisites, API secret,
+private network binding and peer revocation. Never publish the provisioning API to the Internet.
+The gateway accepts only authenticated server requests; it does not require the AIOStreams server
+itself to have elevated network privileges.
+
+Existing manual WireGuard settings remain device-local. Managed provisioning applies to the native
+torrent/usenet engine, not HTTP playback or the rest of the device. Restart the app after changing a
+VPN policy and verify its egress and failure behaviour before relying on it. Removing a static
+manifest entry does not revoke the underlying peer; revoke it at the VPN provider as well.
