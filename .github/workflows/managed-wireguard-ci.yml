@@ -151,7 +151,6 @@ jobs:
         run: |
           cargo fmt --check
           cargo test --locked
-          cargo test --locked -p host
           cargo build --release --locked
       - name: Real WireGuard tunnel integration
         if: runner.os == 'Linux'
@@ -159,11 +158,21 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends wireguard-tools iproute2 iputils-ping
-          cd packages/desktop
-          cargo test --locked -p host --lib --no-run --message-format=json > /tmp/wg-test-build.json
+          # Test the exact fork revision linked into both native apps, not a local override.
+          engine_url=$(sed -n 's/^host = { git = "\([^"]*\)", rev = "[^"]*" }$/\1/p' packages/desktop/core/Cargo.toml)
+          engine_rev=$(sed -n 's/^host = { git = "[^"]*", rev = "\([^"]*\)" }$/\1/p' packages/desktop/core/Cargo.toml)
+          grep -Fqx "host = { git = \"$engine_url\", rev = \"$engine_rev\" }" packages/android/natives/rust/Cargo.toml
+          test -n "$engine_url"
+          [[ "$engine_rev" =~ ^[0-9a-f]{40}$ ]]
+          engine_dir="$RUNNER_TEMP/managed-wireguard-engine"
+          git init "$engine_dir"
+          git -C "$engine_dir" fetch --depth 1 "$engine_url" "$engine_rev"
+          git -C "$engine_dir" checkout --detach FETCH_HEAD
+          test "$(git -C "$engine_dir" rev-parse HEAD)" = "$engine_rev"
+          cargo test --manifest-path "$engine_dir/Cargo.toml" --locked -p host
+          cargo test --manifest-path "$engine_dir/Cargo.toml" --locked -p host --lib --no-run --message-format=json > /tmp/wg-test-build.json
           probe=$(jq -r 'select(.reason == "compiler-artifact" and .target.name == "host" and .profile.test == true) | .executable // empty' /tmp/wg-test-build.json | tail -1)
           test -n "$probe"
-          cd ../..
           sudo env WG_INTEGRATION=1 WG_NATIVE_TEST="$probe" python3 -m unittest discover -s tools/managed-wireguard -p 'test_integration.py' -v
       - name: Generate crate license notices
         working-directory: packages/desktop

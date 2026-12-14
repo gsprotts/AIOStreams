@@ -72,3 +72,13 @@ test uses a temporary network namespace and real WireGuard interfaces; run
 `sudo env WG_INTEGRATION=1 python -m unittest discover -s tools/managed-wireguard -p 'test_*.py' -v`
 on a host with WireGuard and iproute2. Test the actual app's public egress,
 downloads, DNS, network changes and tunnel loss before relying on it.
+
+## Native engine dependency
+
+The Android and desktop Cargo manifests and lockfiles pin the same immutable
+revision of [the engine fork](https://github.com/gsprotts/engine/tree/feat/managed-wireguard-routing).
+Its host crate handles route transitions and managed download affinity. No local
+engine source override is required. CI tests the exact pinned engine revision
+in a Linux network namespace before publishing the Linux build artifact.
+The server-side engine in the AIOStreams Docker image remains on its original
+upstream release because these changes affect only the embedded native host.

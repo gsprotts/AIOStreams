@@ -185,9 +185,6 @@ modules:
           - linux/.flatpak-builder
           - linux/screenshots
       - type: dir
-        path: ../../native-engine-host
-        dest: native-engine-host
-      - type: dir
         path: ../../web/dist-standalone
         dest: web
       - type: file
