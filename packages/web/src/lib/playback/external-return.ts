@@ -5,6 +5,8 @@ import { toast } from 'sonner';
 import { currentHost } from '@/lib/hosts';
 import { itemPath } from '@/lib/paths';
 import { PlaybackReporter } from './reporter';
+import { noteAutoEpisode, hasAutoPolicy } from '@/lib/downloads/auto-policy';
+import { requestItem } from '@/lib/jellyfin/queries';
 import { useRefreshAll } from '@/lib/jellyfin/watch-state';
 import { useSession } from '@/lib/jellyfin/session';
 import { clock } from '@/lib/format';
@@ -69,6 +71,12 @@ export function useExternalReturn() {
         .then(() => {
           void refreshAll();
           toast.success(t`Marked as watched`);
+          if (!user.Id) return;
+          const scope = { base: client.base, userId: user.Id };
+          if (!hasAutoPolicy(scope, 'watched')) return;
+          void requestItem(client, scope.userId, itemId)
+            .then((item) => noteAutoEpisode(scope, item, 'watched'))
+            .catch(() => {});
         });
       return;
     }

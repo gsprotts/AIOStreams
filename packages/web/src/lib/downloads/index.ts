@@ -2,6 +2,8 @@ import { plural, t } from '@lingui/core/macro';
 import React from 'react';
 import { toast } from 'sonner';
 import { JellyfinError, type JellyfinClient } from '@/lib/jellyfin/client';
+import { useReachable } from '@/lib/jellyfin/connection';
+import { useLive } from '@/lib/live-value';
 import { currentHost } from '@/lib/hosts';
 import { playableSources } from '@/lib/playback/sources';
 import { closePlayback, playbackNow, titleOf } from '@/lib/playback/session';
@@ -19,6 +21,13 @@ import type {
 } from '@/lib/jellyfin/types';
 import { useLatest } from '@/hooks/use-latest';
 import { hostJob, versionDetails } from './files';
+import {
+  autoDownloadRevision,
+  autoPending,
+  autoPolicy,
+  clearAutoEvent,
+} from './auto-policy';
+import { nextDownloadWindow } from './auto-window';
 import {
   addDownloads,
   allDownloads,
@@ -184,15 +193,20 @@ function release(download: Download, group: string | null) {
 export function useAddDownloads() {
   const { client, user } = useSession();
   return React.useCallback(
-    async (items: BaseItemDto[], version?: SourceInfo) => {
+    async (items: BaseItemDto[], version?: SourceInfo, automatic = false) => {
+      await loaded;
       const taken = new Set(
         allDownloads()
           .filter((d) => d.base === client.base && d.userId === user.Id)
           .map((d) => d.item.Id)
       );
-      const fresh = items.filter((item) => !taken.has(item.Id));
+      const fresh = items.filter((item) => {
+        if (!item.Id || taken.has(item.Id)) return false;
+        taken.add(item.Id);
+        return true;
+      });
       if (!fresh.length) {
-        toast(t`Already downloaded or on the way`);
+        if (!automatic) toast(t`Already downloaded or on the way`);
         return;
       }
       const batch = fresh.length > 1 ? newId() : undefined;
@@ -210,16 +224,18 @@ export function useAddDownloads() {
         version: i === 0 && version ? versionOf(version) : undefined,
         state: 'finding',
         bytes: 0,
+        automatic: automatic || undefined,
         addedAt: Date.now() + i,
       }));
       addDownloads(added);
       const count = added.length;
-      toast.success(
-        plural(count, {
-          one: 'Download added',
-          other: '# downloads added',
-        })
-      );
+      if (!automatic)
+        toast.success(
+          plural(count, {
+            one: 'Download added',
+            other: '# downloads added',
+          })
+        );
       if (version) await place(client, added[0], version);
     },
     [client, user.Id]
@@ -310,6 +326,90 @@ export function useEpisodesToDownload() {
   );
 }
 
+/** Tops up opted-in shows using the same queue and source resolution as manual downloads. */
+export function useAutoDownloadRunner(): void {
+  const { client, user } = useSession();
+  const add = useAddDownloads();
+  const mayDownload = useMayDownload();
+  const reachable = useReachable();
+  const revision = useLive(autoDownloadRevision);
+  const [retry, setRetry] = React.useState(0);
+
+  React.useEffect(() => {
+    if (!mayDownload || downloadsHost()?.handsOff || !reachable || !user.Id)
+      return;
+    const scope = { base: client.base, userId: user.Id };
+    const pending = autoPending(scope)[0];
+    if (!pending) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const { seriesId, event } = pending;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    void (async () => {
+      const episodes: BaseItemDto[] = [];
+      const seen = new Set<string>();
+      const pageSize = 200;
+      for (let start = 0; ;) {
+        const { Items = [], TotalRecordCount } =
+          await client.get<BaseItemDtoQueryResult>(
+            `/Shows/${seriesId}/Episodes`,
+            { userId: scope.userId, StartIndex: start, Limit: pageSize },
+            signal
+          );
+        // A compatible server might ignore pagination; don't loop on the same page.
+        const fresh = Items.filter((item) => {
+          if (!item.Id || seen.has(item.Id)) return false;
+          seen.add(item.Id);
+          return true;
+        });
+        if (!fresh.length) break;
+        episodes.push(...fresh);
+        start += Items.length;
+        if (
+          !Items.length ||
+          start >= (TotalRecordCount ?? Infinity) ||
+          Items.length < pageSize
+        )
+          break;
+      }
+      await loaded;
+      if (signal.aborted) return;
+      const policy = autoPolicy(scope, seriesId);
+      if (policy?.trigger === event.trigger) {
+        const window = nextDownloadWindow(
+          episodes,
+          event.itemId,
+          policy.count,
+          (e) =>
+            pickable(e) &&
+            (!e.PremiereDate || !(Date.parse(e.PremiereDate) > Date.now()))
+        );
+        if (window.length) await add(window, undefined, true);
+      }
+      if (!signal.aborted) clearAutoEvent(scope, seriesId, event);
+    })().catch((error: unknown) => {
+      if (signal.aborted) return;
+      if (
+        error instanceof JellyfinError &&
+        [400, 401, 403, 404].includes(error.status)
+      ) {
+        clearAutoEvent(scope, seriesId, event);
+        return;
+      }
+      const delay =
+        error instanceof JellyfinError ? error.retryAfterMs : undefined;
+      timer = setTimeout(
+        () => setRetry((n) => n + 1),
+        Math.max(30_000, delay ?? 0)
+      );
+    });
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [add, client, mayDownload, reachable, retry, revision, user.Id]);
+}
+
 /** Finds an item's finished download on this device, for this server and user. */
 export function useFindDownloaded() {
   const { client, user } = useSession();
@@ -396,7 +496,8 @@ const RATE_LIMITED_MS = 15_000;
 
 /**
  * Keeps the page's downloads and the app's in step, and finds versions for
- * this server's downloads, a few at a time; `paused`, it starts none.
+ * this server's downloads. While playing, only opted-in auto-downloads
+ * may resolve a new version, one at a time.
  */
 export function useDownloadRunner(paused: boolean): void {
   const { client, user } = useSession();
@@ -493,16 +594,17 @@ export function useDownloadRunner(paused: boolean): void {
   });
 
   React.useEffect(() => {
-    if (!host || !ready || paused) return;
+    if (!host || !ready) return;
     const wait = limitedUntil.current - Date.now();
     if (wait > 0) {
       const timer = setTimeout(() => setRetry((n) => n + 1), wait);
       return () => clearTimeout(timer);
     }
-    const cap = settings.downloads.searches.read();
+    const cap = paused ? 1 : settings.downloads.searches.read();
     const waiting = list.filter(
       (d) =>
         d.state === 'finding' &&
+        (!paused || d.automatic) &&
         // A picked version is placed where it was picked.
         !d.version &&
         d.base === client.base &&

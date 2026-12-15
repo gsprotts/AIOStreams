@@ -37,7 +37,11 @@ import { currentHost } from '@/lib/hosts';
 import { shellHost } from '@/lib/hosts/shell';
 import { useDiscordBrowsing } from '@/lib/discord';
 import { useServerEvents } from '@/features/remote/server-events';
-import { downloadsHost, useDownloadRunner } from '@/lib/downloads';
+import {
+  downloadsHost,
+  useAutoDownloadRunner,
+  useDownloadRunner,
+} from '@/lib/downloads';
 import { usePendingStops } from '@/lib/playback/reporter';
 import {
   closePlayback,
@@ -290,7 +294,8 @@ export function WebLayout() {
 
   return (
     <>
-      {!playing && <PagesWork pathname={pathname} playing={!!playback} />}
+      <DownloadRunner paused={playing || !!playback} />
+      {!playing && <PagesWork pathname={pathname} />}
       <div
         data-ui="shell"
         inert={playing || trailerCovers}
@@ -487,14 +492,8 @@ function usePlayerLeaving() {
   }, [onPlayer, index]);
 }
 
-/** What runs while pages are open, and stops while the player is; downloads start nothing new while the mini player plays. */
-function PagesWork({
-  pathname,
-  playing,
-}: {
-  pathname: string;
-  playing: boolean;
-}) {
+/** Browsing jobs are not needed while the full player covers the pages. */
+function PagesWork({ pathname }: { pathname: string }) {
   useDiscordBrowsing(pathname);
   usePendingStops();
   useWebGpuWarmUp();
@@ -502,7 +501,6 @@ function PagesWork({
   useAction('home', () => navigate(to.home));
   return (
     <>
-      <DownloadRunner paused={playing} />
       {shellHost() && <UpdatePrompt />}
       {usageStatsOffered() && <UsageStats />}
     </>
@@ -511,6 +509,7 @@ function PagesWork({
 
 function DownloadRunner({ paused }: { paused: boolean }) {
   useDownloadRunner(paused);
+  useAutoDownloadRunner();
   return null;
 }
 

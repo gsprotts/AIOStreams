@@ -62,6 +62,8 @@ export interface Download {
   subtitleStreams?: number[];
   /** Where the host saved the video and subtitles, once done. */
   local?: { video: string; subtitles: string[] };
+  /** An opted-in rolling series download may resolve versions during playback. */
+  automatic?: boolean;
   addedAt: number;
 }
 

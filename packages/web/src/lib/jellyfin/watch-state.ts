@@ -2,7 +2,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSession } from './session';
 import { useFeature } from './server-info';
 import type { BaseItemDto, BaseItemDtoQueryResult } from './types';
-import { useKey } from './queries';
+import { requestItem, useKey } from './queries';
+import { hasAutoPolicy, noteAutoEpisode } from '@/lib/downloads/auto-policy';
 
 /** Watch-state edits change every list, so each one refreshes them all. */
 export function useRefreshAll() {
@@ -42,7 +43,7 @@ function useRefreshEdited() {
 
 /** Marks as another user when the item is in that user's history. */
 export function useSetPlayed() {
-  const { clientFor, user } = useSession();
+  const { client, clientFor, user } = useSession();
   const refresh = useRefreshEdited();
   return useMutation({
     mutationFn: async (v: {
@@ -56,6 +57,14 @@ export function useSetPlayed() {
       return v.played
         ? client.post(path, undefined, { userId })
         : client.delete(path, { userId });
+    },
+    onSuccess: (_data, v) => {
+      if (!v.played || !user.Id || (v.userId && v.userId !== user.Id)) return;
+      const scope = { base: client.base, userId: user.Id };
+      if (!hasAutoPolicy(scope, 'watched')) return;
+      void requestItem(client, scope.userId, v.itemId)
+        .then((item) => noteAutoEpisode(scope, item, 'watched'))
+        .catch(() => {});
     },
     onSettled: (_data, _error, v) => refresh(v.itemId),
   });
@@ -127,6 +136,14 @@ export function useSetPlayedUpTo() {
           });
       };
       await Promise.all(Array.from({ length: 4 }, worker));
+    },
+    onSuccess: (_data, episode) => {
+      if (user.Id)
+        noteAutoEpisode(
+          { base: client.base, userId: user.Id },
+          episode,
+          'watched'
+        );
     },
     onSettled: refresh,
   });

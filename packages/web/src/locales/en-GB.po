@@ -740,6 +740,10 @@ msgstr "Applied in this order, under your own CSS. Updates wait until you apply 
 msgid "Applied on top of the theme. Parts of the app carry a <0>data-ui</0> attribute to style them by, such as <1>[data-ui=\"progress-bar\"]</1>. If it ever hides the page, add <2>?safe</2> to the address to turn it off. See the <3>guide</3> for every selector and examples."
 msgstr "Applied on top of the theme. Parts of the app carry a <0>data-ui</0> attribute to style them by, such as <1>[data-ui=\"progress-bar\"]</1>. If it ever hides the page, add <2>?safe</2> to the address to turn it off. See the <3>guide</3> for every selector and examples."
 
+#: src/features/downloads/download-button.tsx
+msgid "Applies to this profile on this device. Existing downloads are kept."
+msgstr "Applies to this profile on this device. Existing downloads are kept."
+
 #: src/app/settings/theme.tsx
 msgid "Apply CSS"
 msgstr "Apply CSS"
@@ -817,6 +821,10 @@ msgstr "Audio types"
 #: src/features/player/keys.ts
 msgid "Audio: {label}"
 msgstr "Audio: {label}"
+
+#: src/features/downloads/download-button.tsx
+msgid "Auto-download next episodes"
+msgstr "Auto-download next episodes"
 
 #: src/app/settings/playback.tsx
 msgid "Auto-play the first version"
@@ -1847,6 +1855,10 @@ msgstr "Each filter shows as a pill above the version list. Its search is words 
 msgid "Edit"
 msgstr "Edit"
 
+#: src/features/downloads/download-button.tsx
+msgid "Enable for this series"
+msgstr "Enable for this series"
+
 #: src/features/player/controls.tsx
 msgid "Ends at {endsAt}"
 msgstr "Ends at {endsAt}"
@@ -1915,6 +1927,10 @@ msgstr "Episodes end without offering the next one."
 #: src/app/settings/browsing.tsx
 msgid "Episodes that haven't aired yet show as unaired, ask before playing, and are passed over when playing on or downloading a season. Turn off if their air dates are often wrong."
 msgstr "Episodes that haven't aired yet show as unaired, ask before playing, and are passed over when playing on or downloading a season. Turn off if their air dates are often wrong."
+
+#: src/features/downloads/download-button.tsx
+msgid "Episodes to keep ready"
+msgstr "Episodes to keep ready"
 
 #: src/lib/input/keys.ts
 msgid "Esc"
@@ -2729,6 +2745,10 @@ msgstr "Main"
 msgid "Manage servers"
 msgstr "Manage servers"
 
+#: src/app/settings/streaming.tsx
+msgid "Managed WireGuard"
+msgstr "Managed WireGuard"
+
 #: src/app/settings/subtitles.tsx
 msgid "Many TVs show subtitles over HDR video far brighter than the picture, so TVs dim them by default."
 msgstr "Many TVs show subtitles over HDR video far brighter than the picture, so TVs dim them by default."
@@ -3167,6 +3187,10 @@ msgstr "Not found on this computer. Choose where {name} is installed."
 #: src/features/versions/external-prompt.tsx
 msgid "Not now"
 msgstr "Not now"
+
+#: src/app/settings/streaming.tsx
+msgid "Not ready"
+msgstr "Not ready"
 
 #: src/features/party/chat.tsx
 msgid "Not sent. Try again"
@@ -4062,6 +4086,10 @@ msgstr "Producer"
 msgid "Profile"
 msgstr "Profile"
 
+#: src/app/settings/streaming.tsx
+msgid "Provisioned"
+msgstr "Provisioned"
+
 #: src/app/settings/_components/shortcut-settings.tsx
 msgid "Puts every key back the way it came."
 msgstr "Puts every key back the way it came."
@@ -4449,6 +4477,7 @@ msgstr "Sans serif"
 #: src/app/settings/_components/version-settings.tsx
 #: src/app/settings/player.tsx
 #: src/app/settings/streaming.tsx
+#: src/features/downloads/download-button.tsx
 #: src/features/playlists/playlists.tsx
 msgid "Save"
 msgstr "Save"
@@ -5805,6 +5834,10 @@ msgstr "This server doesn't let your account change these."
 msgid "This server has no details for {id}."
 msgstr "This server has no details for {id}."
 
+#: src/app/settings/streaming.tsx
+msgid "This server has supplied a device-specific VPN. Torrent playback is enabled."
+msgstr "This server has supplied a device-specific VPN. Torrent playback is enabled."
+
 #: src/components/media/no-catalogs.tsx
 msgid "This server shares no movie or show catalogs with this account."
 msgstr "This server shares no movie or show catalogs with this account."
@@ -5918,6 +5951,10 @@ msgstr "Top bar"
 #: src/app/settings/interface.tsx
 msgid "Top tabs"
 msgstr "Top tabs"
+
+#: src/features/downloads/download-button.tsx
+msgid "Top up downloads"
+msgstr "Top up downloads"
 
 #: src/lib/playback/links.ts
 msgid "Torrent"
@@ -6312,6 +6349,10 @@ msgstr "Waiting for approval…"
 msgid "Waiting for peers to send…"
 msgstr "Waiting for peers to send…"
 
+#: src/app/settings/streaming.tsx
+msgid "Waiting for the server to provision the VPN. Torrent and usenet traffic are blocked until it is ready."
+msgstr "Waiting for the server to provision the VPN. Torrent and usenet traffic are blocked until it is ready."
+
 #: src/lib/streams/index.ts
 msgid "Wasted"
 msgstr "Wasted"
@@ -6458,6 +6499,14 @@ msgstr "When a version has more than one subtitle in your language, the first of
 #: src/app/settings/starting.tsx
 msgid "When a version is slow to start, the next one starts beside it, and the first to be ready plays. A version from an addon's link counts as ready once the addon has found the file, which can add it to your debrid service."
 msgstr "When a version is slow to start, the next one starts beside it, and the first to be ready plays. A version from an addon's link counts as ready once the addon has found the file, which can add it to your debrid service."
+
+#: src/features/downloads/download-button.tsx
+msgid "When an episode is watched"
+msgstr "When an episode is watched"
+
+#: src/features/downloads/download-button.tsx
+msgid "When an episode starts"
+msgstr "When an episode starts"
 
 #: src/app/settings/subtitles.tsx
 msgid "When the audio is not in my language"

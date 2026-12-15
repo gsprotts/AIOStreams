@@ -16,7 +16,8 @@ import { Button } from '@aiostreams/ui/button';
 import { copyToClipboard } from '@aiostreams/ui/utils/clipboard';
 import { cn } from '@aiostreams/ui/core/styling';
 import { useSession } from '@/lib/jellyfin/session';
-import { useItem } from '@/lib/jellyfin/queries';
+import { requestItem, useItem } from '@/lib/jellyfin/queries';
+import { autoPolicy, noteAutoEpisode } from '@/lib/downloads/auto-policy';
 import {
   useLaterSubtitles,
   useMaxBitrate,
@@ -553,6 +554,29 @@ function useReporting(
       noteChannelPlayed(user.Id!, item.Id!);
   }, [started, user.Id, item.Type, item.Id]);
 
+  const scope = React.useMemo(
+    () => ({ base: client.base, userId: user.Id! }),
+    [client.base, user.Id]
+  );
+  const noteAuto = useLatest((trigger: 'start' | 'watched') =>
+    noteAutoEpisode(scope, item, trigger)
+  );
+  const noteWatchedOnStop = useLatest(() => {
+    if (
+      !item.Id ||
+      item.Type !== 'Episode' ||
+      !item.SeriesId ||
+      item.UserData?.Played
+    )
+      return;
+    if (autoPolicy(scope, item.SeriesId)?.trigger !== 'watched') return;
+    void requestItem(client, scope.userId, item.Id)
+      .then((updated) => {
+        if (updated.UserData?.Played)
+          noteAutoEpisode(scope, updated, 'watched');
+      })
+      .catch(() => {});
+  });
   const live = !!source.IsInfiniteStream;
   React.useEffect(() => {
     if (!started) return;
@@ -573,16 +597,23 @@ function useReporting(
         ...tracks.current(),
       })
     );
+    const checkWatched = noteWatchedOnStop.current;
     current.start();
+    if (!live) noteAuto.current('start');
     reporter.current = current;
-    const onHide = () => void current.stop();
+    let stopping: Promise<void> | undefined;
+    const stop = () =>
+      (stopping ??= current.stop().then(() => {
+        if (live) return;
+        checkWatched();
+        refresh.current();
+      }));
+    const onHide = () => void stop();
     window.addEventListener('pagehide', onHide);
     return () => {
       window.removeEventListener('pagehide', onHide);
       // The position it leaves is what the pages behind offer to resume; live keeps none.
-      void current.stop().then(() => {
-        if (!live) refresh.current();
-      });
+      void stop();
       reporter.current = null;
     };
   }, [
@@ -595,6 +626,8 @@ function useReporting(
     live,
     transcoded,
     liveStreamId,
+    noteAuto,
+    noteWatchedOnStop,
   ]);
 
   React.useEffect(() => {
@@ -609,7 +642,10 @@ function useReporting(
     reporter.current?.progress('SubtitleTrackChange');
   }, [subtitle]);
 
-  return React.useCallback(() => reporter.current?.finish(), []);
+  return React.useCallback(() => {
+    reporter.current?.finish();
+    noteAuto.current('watched');
+  }, [noteAuto]);
 }
 
 function Failure({
@@ -929,7 +965,9 @@ function Player({
       minimise();
     else stop();
   };
+  const reportEnd = React.useRef<() => void>(undefined);
   const onEnded = React.useCallback(() => {
+    reportEnd.current?.();
     if (!playlistItemId) return ended.onEnded();
     const state = party.state();
     const more = !!state && state.queue.length > state.playingIndex + 1;
@@ -1034,6 +1072,7 @@ function Player({
     [playlistItemId, playForParty, queued]
   );
   const finish = useReporting(player, { item, source, playSessionId });
+  reportEnd.current = finish;
   const next = useUpNextPrompt({
     item,
     source,

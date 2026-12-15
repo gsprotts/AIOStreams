@@ -2,7 +2,8 @@ name: Managed WireGuard validation and apps
 
 on:
   push:
-    branches: ['feat/managed-wireguard-provisioning']
+    branches:
+      ['feat/managed-wireguard-provisioning', 'feat/per-series-auto-downloads']
   workflow_dispatch:
 
 permissions:
@@ -34,6 +35,8 @@ jobs:
       - run: pnpm -F core test
       - run: pnpm -F server test
       - run: pnpm run build
+      - name: Test the rolling episode download window
+        run: node --test packages/web/tests/auto-downloads.test.ts
       - run: pnpm -F @aiostreams/web typecheck
       - run: pnpm -F @aiostreams/web lint
       - name: Check changed TypeScript formatting
